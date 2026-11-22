@@ -5,12 +5,14 @@ import {
   useEffect,
   useRef,
   useState,
+  type DragEvent,
   type ReactNode,
 } from "react";
 import { useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import {
   Check,
+  FileJson,
   Flame,
   Loader2,
   Megaphone,
@@ -135,6 +137,95 @@ function campaignToForm(campaign: Campaign): typeof emptyForm {
   };
 }
 
+function asString(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function asStringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function asNumber(value: unknown): number | null {
+  const n = typeof value === "string" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Maps an imported JSON file (same fields as the create API) onto the form,
+ * so the admin reviews it before saving. Missing fields keep the defaults.
+ */
+function jsonToForm(raw: unknown): typeof emptyForm {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error("فایل JSON باید یک شیء کمپین باشد.");
+  }
+  const data = raw as Record<string, unknown>;
+  const title = asString(data.title).trim();
+  const brief = asString(data.brief).trim();
+  if (!title || !brief) {
+    throw new Error("فیلدهای title و brief در فایل الزامی است.");
+  }
+
+  const tiers = (Array.isArray(data.viewBonusTiers) ? data.viewBonusTiers : [])
+    .map((tier) => {
+      const t = (tier ?? {}) as Record<string, unknown>;
+      return { minViews: asNumber(t.minViews), bonusToman: asNumber(t.bonusToman) };
+    })
+    .filter(
+      (t): t is { minViews: number; bonusToman: number } =>
+        t.minViews !== null && t.bonusToman !== null
+    )
+    .sort((a, b) => a.minViews - b.minViews);
+
+  const promptPack = (Array.isArray(data.promptPack) ? data.promptPack : [])
+    .map((item) => {
+      const p = (item ?? {}) as Record<string, unknown>;
+      return { title: asString(p.title), prompt: asString(p.prompt) };
+    })
+    .filter((item) => item.title || item.prompt)
+    .slice(0, MAX_PROMPT_PACK_ITEMS);
+
+  const money = (value: unknown, fallback: string) => {
+    const n = asNumber(value);
+    return n === null ? fallback : formatToman(n);
+  };
+  const date = (value: unknown) =>
+    typeof value === "string" ? toDatetimeLocalValue(value) : "";
+  const status = asString(data.status) as CampaignStatus;
+
+  return {
+    ...emptyForm,
+    title,
+    brief,
+    requirementsChecklist: asStringList(data.requirementsChecklist).join("\n"),
+    requiredHashtags: asStringList(data.requiredHashtags).join(", "),
+    requiredMentions: asStringList(data.requiredMentions).join(", "),
+    toolUrl: asString(data.toolUrl),
+    promptPack,
+    maxPayoutPerVideoToman: money(
+      data.maxPayoutPerVideoToman,
+      emptyForm.maxPayoutPerVideoToman
+    ),
+    maxSubmissionsPerUser: money(
+      data.maxSubmissionsPerUser,
+      emptyForm.maxSubmissionsPerUser
+    ),
+    totalBudgetToman: money(data.totalBudgetToman, emptyForm.totalBudgetToman),
+    tiers:
+      tiers.length > 0
+        ? defaultTierRows.map((_, index) => ({
+            views: tiers[index] ? formatToman(tiers[index].minViews) : "",
+            bonus: tiers[index] ? formatToman(tiers[index].bonusToman) : "",
+          }))
+        : emptyForm.tiers,
+    deadline: date(data.deadline),
+    earlyAccessUntil: date(data.earlyAccessUntil),
+    status: status in statusMeta ? status : emptyForm.status,
+    trending: data.trending === true,
+  };
+}
+
 function formToPayload(form: typeof emptyForm) {
   const maxPayoutPerVideoToman =
     parseGroupedNumber(form.maxPayoutPerVideoToman) || 0;
@@ -250,6 +341,35 @@ export function AdminCampaignsPanel() {
     setForm(emptyForm);
     setShowForm(true);
     setFormError(null);
+  };
+
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
+  const importJson = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    if (!/\.json$/i.test(file.name) && file.type !== "application/json") {
+      setError("فقط فایل JSON را می‌شود وارد کرد.");
+      return;
+    }
+    try {
+      const imported = jsonToForm(JSON.parse(await file.text()));
+      setEditingId(null);
+      setForm(imported);
+      setShowForm(true);
+      setFormError(null);
+    } catch (err) {
+      setError(
+        err instanceof SyntaxError
+          ? "فایل JSON قابل خواندن نیست."
+          : err instanceof Error
+            ? err.message
+            : "وارد کردن کمپین ناموفق بود"
+      );
+    } finally {
+      if (importInputRef.current) importInputRef.current.value = "";
+    }
   };
 
   const openEdit = (campaign: Campaign) => {
@@ -381,6 +501,35 @@ export function AdminCampaignsPanel() {
     }
   };
 
+  const isFileDrag = (event: DragEvent) =>
+    Array.from(event.dataTransfer.types).includes("Files");
+
+  const dropHandlers = {
+    onDragEnter: (event: DragEvent) => {
+      if (showForm || !isFileDrag(event)) return;
+      event.preventDefault();
+      dragDepth.current += 1;
+      setDragging(true);
+    },
+    onDragOver: (event: DragEvent) => {
+      if (showForm || !isFileDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave: (event: DragEvent) => {
+      if (showForm || !isFileDrag(event)) return;
+      dragDepth.current = Math.max(0, dragDepth.current - 1);
+      if (dragDepth.current === 0) setDragging(false);
+    },
+    onDrop: (event: DragEvent) => {
+      if (showForm || !isFileDrag(event)) return;
+      event.preventDefault();
+      dragDepth.current = 0;
+      setDragging(false);
+      void importJson(event.dataTransfer.files?.[0]);
+    },
+  };
+
   const countBy = (status: CampaignStatus) =>
     campaigns.filter((c) => c.status === status).length;
   const visible = campaigns
@@ -390,7 +539,14 @@ export function AdminCampaignsPanel() {
     );
 
   return (
-    <div className="space-y-5">
+    <div className="relative space-y-5" {...dropHandlers}>
+      {dragging && (
+        <div className="pointer-events-none absolute -inset-2 z-30 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-amber-400/60 bg-black/70 text-center backdrop-blur-sm">
+          <FileJson className="size-8 text-amber-300" />
+          <p className="text-sm font-bold text-white">فایل JSON کمپین را اینجا رها کن</p>
+          <p className="text-xs text-white/60">فرم کمپین جدید با اطلاعات فایل پر می‌شود</p>
+        </div>
+      )}
       <AdminPageHeader
         icon={Megaphone}
         title="کمپین‌ها"
@@ -402,6 +558,21 @@ export function AdminCampaignsPanel() {
         actions={
           <>
             <AdminRefreshButton onClick={() => void load()} loading={loading} />
+            <input
+              ref={importInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => void importJson(event.target.files?.[0])}
+            />
+            <button
+              type="button"
+              onClick={() => importInputRef.current?.click()}
+              className={adminBtn.ghost}
+            >
+              <FileJson className="size-4" />
+              وارد کردن JSON
+            </button>
             <button type="button" onClick={openCreate} className={adminBtn.primary}>
               <Plus className="size-4" />
               کمپین جدید
