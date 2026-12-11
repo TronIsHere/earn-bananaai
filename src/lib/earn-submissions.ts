@@ -321,6 +321,99 @@ export async function createEarnSubmission(params: {
   }
 }
 
+/**
+ * Admin adds a reel on a creator's behalf (they DM'd the link, the upload kept
+ * failing, etc.) with the time it was really posted. That time becomes
+ * createdAt, so the day-7 insights window counts from it. Campaign window,
+ * per-user cap and verification are the admin's call here; duplicate links
+ * are still refused.
+ */
+export async function adminCreateEarnSubmission(params: {
+  adminId: string;
+  userId: string;
+  campaignId: string;
+  instagramPostUrl: string;
+  proofScreenshotUrl: string | null;
+  submittedAt: Date;
+  status: "pending" | "approved";
+}): Promise<string> {
+  const { adminId, userId, campaignId, instagramPostUrl, proofScreenshotUrl, submittedAt, status } =
+    params;
+  await connectDB();
+
+  const [user, campaign] = await Promise.all([
+    User.findById(userId).select("_id"),
+    EarnCampaign.findById(campaignId).select("_id"),
+  ]);
+  if (!user) {
+    throw new SubmissionError("کاربر پیدا نشد", "USER_NOT_FOUND", 404);
+  }
+  if (!campaign) {
+    throw new SubmissionError("کمپین پیدا نشد", "CAMPAIGN_NOT_FOUND", 404);
+  }
+
+  if (
+    proofScreenshotUrl &&
+    !isOurProofObjectUrl(proofScreenshotUrl, adminId) &&
+    !isOurProofObjectUrl(proofScreenshotUrl, userId)
+  ) {
+    throw new SubmissionError(
+      "اسکرین‌شات باید از طریق همین سامانه آپلود شده باشد.",
+      "INVALID_PROOF",
+      400
+    );
+  }
+
+  const duplicate = await EarnSubmission.findOne({
+    instagramPostUrl,
+    status: { $ne: "rejected" },
+  }).select("_id");
+  if (duplicate) {
+    throw new SubmissionError(
+      "این لینک پست قبلاً ثبت شده است.",
+      "DUPLICATE_URL",
+      409
+    );
+  }
+
+  const { level } = await getCreatorLevel(userId);
+  const now = new Date();
+  const approved = status === "approved";
+
+  try {
+    const doc = new EarnSubmission({
+      userId,
+      campaignId,
+      instagramPostUrl,
+      proofScreenshotUrl: proofScreenshotUrl ?? "",
+      // Approval never pays by itself; money comes from day-7 views.
+      status: approved ? "bonus_pending" : "pending",
+      reviewedBy: approved ? adminId : null,
+      reviewedAt: approved ? now : null,
+      creatorLevel: level.id,
+      reviewSlaHours: level.reviewSlaHours,
+      reviewDueAt: reviewDueAt(submittedAt, level.reviewSlaHours),
+      basePayoutToman: 0,
+      bonusToman: 0,
+      createdByAdmin: adminId,
+      createdAt: submittedAt,
+      updatedAt: now,
+    });
+    // timestamps:false keeps the chosen createdAt instead of "now".
+    await doc.save({ timestamps: false });
+    return doc._id.toString();
+  } catch (error) {
+    if (isDuplicateKey(error)) {
+      throw new SubmissionError(
+        "این لینک پست قبلاً ثبت شده است.",
+        "DUPLICATE_URL",
+        409
+      );
+    }
+    throw error;
+  }
+}
+
 export async function approveEarnSubmission(params: {
   submissionId: string;
   reviewerId: string;

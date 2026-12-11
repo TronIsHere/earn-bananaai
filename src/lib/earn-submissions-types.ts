@@ -107,6 +107,8 @@ export interface AdminSubmissionJson {
   createdAt: string;
   resubmittedAt: string | null;
   reviewSlaHours: number;
+  /** True when an admin added this reel for the creator. */
+  addedByAdmin: boolean;
   user: AdminSubmissionUserJson | null;
   campaign: AdminSubmissionCampaignJson | null;
 }

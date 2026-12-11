@@ -4,6 +4,7 @@ import {
   listUserSubmissionsPage,
   SubmissionError,
 } from "@/lib/earn-submissions";
+import { withResolvedPostUrl } from "@/lib/instagram-share";
 import { requireSession } from "@/lib/session";
 import { createSubmissionSchema } from "@/lib/validations";
 
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "درخواست نامعتبر است" }, { status: 400 });
   }
 
-  const parsed = createSubmissionSchema.safeParse(body);
+  const parsed = createSubmissionSchema.safeParse(await withResolvedPostUrl(body));
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0].message },

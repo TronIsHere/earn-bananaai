@@ -91,6 +91,7 @@ export type AdminSubmissionDoc = {
   bonusPaidAt: Date | string | null;
   finalizedAt: Date | string | null;
   featuredAt?: Date | string | null;
+  createdByAdmin?: unknown;
   createdAt: Date | string;
   userId: unknown;
   campaignId: unknown;
@@ -180,6 +181,7 @@ export function serializeAdminSubmission(
     createdAt: toIso(doc.createdAt) ?? new Date().toISOString(),
     resubmittedAt: toIso(doc.resubmittedAt),
     reviewSlaHours: doc.reviewSlaHours ?? REVIEW_SLA_HOURS,
+    addedByAdmin: Boolean(doc.createdByAdmin),
     user,
     campaign,
   };

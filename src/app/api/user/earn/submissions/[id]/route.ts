@@ -3,6 +3,7 @@ import {
   resubmitEarnSubmission,
   SubmissionError,
 } from "@/lib/earn-submissions";
+import { withResolvedPostUrl } from "@/lib/instagram-share";
 import { requireSession } from "@/lib/session";
 import { mongoIdSchema, resubmitSubmissionSchema } from "@/lib/validations";
 
@@ -30,7 +31,7 @@ export async function PATCH(
     return NextResponse.json({ error: "درخواست نامعتبر است" }, { status: 400 });
   }
 
-  const parsed = resubmitSubmissionSchema.safeParse(body);
+  const parsed = resubmitSubmissionSchema.safeParse(await withResolvedPostUrl(body));
   if (!parsed.success) {
     return NextResponse.json(
       { error: parsed.error.issues[0].message },

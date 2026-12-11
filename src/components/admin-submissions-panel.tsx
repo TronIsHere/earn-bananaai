@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Inbox, RotateCcw, X } from "lucide-react";
+import { Check, Inbox, Plus, RotateCcw, UserPlus, X } from "lucide-react";
+import { AdminAddSubmission } from "@/components/admin-add-submission";
 import { useAdminRefresh } from "@/components/admin-shell";
 import {
   AdminEmpty,
@@ -49,6 +50,8 @@ export function AdminSubmissionsPanel() {
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addedNotice, setAddedNotice] = useState<string | null>(null);
   const refreshOverview = useAdminRefresh();
   const now = useNow();
 
@@ -105,7 +108,23 @@ export function AdminSubmissionsPanel() {
             ? `${formatToman(submissions.length)} ریل در صف · نزدیک‌ترین مهلت بالاتر است`
             : "ریل‌های ارسالی سازنده‌ها برای تأیید"
         }
-        actions={<AdminRefreshButton onClick={() => void load()} loading={loading} />}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setAdding(true);
+                setAddedNotice(null);
+              }}
+              className={adminBtn.ghost}
+            >
+              <Plus className="size-4" />
+              <span className="hidden sm:inline">افزودن ویدیو برای کاربر</span>
+              <span className="sm:hidden">افزودن ویدیو</span>
+            </button>
+            <AdminRefreshButton onClick={() => void load()} loading={loading} />
+          </>
+        }
         guide={
           <>
             SLA بررسی حداکثر ۴۸ ساعت است و سازنده‌های حرفه‌ای و ستاره ۲۴ ساعته
@@ -116,6 +135,26 @@ export function AdminSubmissionsPanel() {
           </>
         }
       />
+
+      {adding && (
+        <AdminAddSubmission
+          onClose={() => setAdding(false)}
+          onCreated={(submission, status) => {
+            setAdding(false);
+            refreshOverview();
+            if (status === "pending") {
+              setSubmissions((prev) => [submission, ...prev]);
+              setAddedNotice("ویدیو اضافه شد و در صف بررسی است.");
+            } else {
+              setAddedNotice(
+                "ویدیو تأییدشده اضافه شد. بازدیدش را از بخش «بازدید روز ۷» ثبت کنید."
+              );
+            }
+          }}
+        />
+      )}
+
+      {addedNotice && !adding && <AdminNotice>{addedNotice}</AdminNotice>}
 
       {submissions.length > 0 && (
         <AdminSegmented
@@ -264,6 +303,11 @@ function ReviewCard({
             {alreadyResubmitted && (
               <AdminPill tone="warn" icon={RotateCcw}>
                 ارسال مجدد
+              </AdminPill>
+            )}
+            {submission.addedByAdmin && (
+              <AdminPill tone="brand" icon={UserPlus}>
+                افزوده‌شده توسط ادمین
               </AdminPill>
             )}
             <ReviewSlaBadge

@@ -103,26 +103,70 @@ export const mongoIdSchema = z
   .regex(/^[a-f\d]{24}$/i, "شناسه نامعتبر است");
 
 const INSTAGRAM_POST_KINDS = new Set(["p", "reel", "reels", "tv"]);
+/** First path segments that are Instagram routes, not usernames. */
+const INSTAGRAM_RESERVED_PATHS = new Set(["share", "stories", "explore", "accounts", "direct"]);
+const INSTAGRAM_HOSTS = new Set(["instagram.com", "m.instagram.com", "instagr.am"]);
+const INSTAGRAM_URL_IN_TEXT =
+  /(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|instagr\.am)\/[^\s<>"'«»]+/i;
 
-/** Canonical Instagram post/reel URL, or null if the host/path is not a post. */
-export function normalizeInstagramPostUrl(raw: string): string | null {
+/**
+ * Pulls the Instagram URL out of whatever the creator pasted: a bare link,
+ * one without https://, or the link plus the caption text the share sheet
+ * adds around it.
+ */
+function parseInstagramUrl(raw: string): URL | null {
+  const match = raw.trim().match(INSTAGRAM_URL_IN_TEXT);
+  if (!match) return null;
+  const candidate = /^https?:\/\//i.test(match[0]) ? match[0] : `https://${match[0]}`;
   try {
-    const parsed = new URL(raw.trim());
+    const parsed = new URL(candidate);
     const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-    if (host !== "instagram.com") return null;
-
-    const parts = parsed.pathname.split("/").filter(Boolean);
-    const kind = parts[0];
-    const id = parts[1];
-    if (!kind || !id || !INSTAGRAM_POST_KINDS.has(kind)) return null;
-    if (!/^[A-Za-z0-9_-]+$/.test(id)) return null;
-
-    const canonicalKind = kind === "reels" ? "reel" : kind;
-    return `https://www.instagram.com/${canonicalKind}/${id}`;
+    return INSTAGRAM_HOSTS.has(host) ? parsed : null;
   } catch {
     return null;
   }
 }
+
+/** Canonical Instagram post/reel URL, or null if the host/path is not a post. */
+export function normalizeInstagramPostUrl(raw: string): string | null {
+  const parsed = parseInstagramUrl(raw);
+  if (!parsed) return null;
+
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  // Newer share links put the username first: /<user>/reel/<id>/
+  const offset = parts[0] && INSTAGRAM_POST_KINDS.has(parts[0]) ? 0 : 1;
+  if (
+    offset === 1 &&
+    (!/^[A-Za-z0-9._]{1,30}$/.test(parts[0] ?? "") ||
+      INSTAGRAM_RESERVED_PATHS.has(parts[0]!.toLowerCase()))
+  ) {
+    return null;
+  }
+  const kind = parts[offset];
+  const id = parts[offset + 1];
+  if (!kind || !id || !INSTAGRAM_POST_KINDS.has(kind)) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(id)) return null;
+
+  const canonicalKind = kind === "reels" ? "reel" : kind;
+  return `https://www.instagram.com/${canonicalKind}/${id}`;
+}
+
+/**
+ * instagram.com/share/reel/<token> links carry a share token, not the post
+ * id, so they only become a post URL after following Instagram's redirect.
+ * Returns the cleaned share URL, or null when it is not one.
+ */
+export function instagramShareUrl(raw: string): string | null {
+  const parsed = parseInstagramUrl(raw);
+  if (!parsed) return null;
+  const parts = parsed.pathname.split("/").filter(Boolean);
+  if (parts[0] !== "share" || parts.length < 2) return null;
+  if (!parts.slice(1).every((part) => /^[A-Za-z0-9_-]+$/.test(part))) return null;
+  return `https://www.instagram.com/${parts.join("/")}/`;
+}
+
+export const INSTAGRAM_POST_URL_ERROR =
+  "لینک پست اینستاگرام معتبر نیست. در اینستاگرام زیر ریل روی دکمه اشتراک‌گذاری بزن، «کپی لینک» را انتخاب کن و همان لینک را اینجا بگذار.";
 
 export const instagramPostUrlSchema = z
   .string()
@@ -133,8 +177,7 @@ export const instagramPostUrlSchema = z
     if (!normalized) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message:
-          "لینک پست اینستاگرام معتبر نیست. از لینک پست، ریلز یا IGTV استفاده کنید.",
+        message: INSTAGRAM_POST_URL_ERROR,
       });
       return z.NEVER;
     }
@@ -145,6 +188,37 @@ export const createSubmissionSchema = z.object({
   campaignId: mongoIdSchema,
   instagramPostUrl: instagramPostUrlSchema,
   proofScreenshotUrl: z.string().trim().url("آدرس اسکرین‌شات نامعتبر است"),
+});
+
+/** Admin adds a reel for a creator, e.g. one they couldn't send themselves. */
+export const adminCreateSubmissionSchema = z.object({
+  userId: mongoIdSchema,
+  campaignId: mongoIdSchema,
+  instagramPostUrl: instagramPostUrlSchema,
+  proofScreenshotUrl: z
+    .union([z.string().trim().url("آدرس اسکرین‌شات نامعتبر است"), z.literal("")])
+    .optional()
+    .transform((value) => value || null),
+  submittedAt: z
+    .string()
+    .min(1, "زمان ارسال را انتخاب کنید")
+    .transform((value, ctx) => {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        ctx.addIssue({ code: "custom", message: "زمان ارسال نامعتبر است" });
+        return z.NEVER;
+      }
+      if (date.getTime() > Date.now() + 5 * 60 * 1000) {
+        ctx.addIssue({ code: "custom", message: "زمان ارسال نمی‌تواند در آینده باشد" });
+        return z.NEVER;
+      }
+      if (date.getFullYear() < 2024) {
+        ctx.addIssue({ code: "custom", message: "زمان ارسال خیلی قدیمی است" });
+        return z.NEVER;
+      }
+      return date;
+    }),
+  status: z.enum(["pending", "approved"]).optional().default("approved"),
 });
 
 export const reviewSubmissionSchema = z.discriminatedUnion("decision", [

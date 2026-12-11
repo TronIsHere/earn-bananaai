@@ -36,6 +36,8 @@ export interface IEarnSubmission {
   finalizedAt: Date | null;
   /** Set when an admin features this reel in the campaign's winners gallery. */
   featuredAt: Date | null;
+  /** Admin who added this reel for the creator; null when the creator sent it. */
+  createdByAdmin: Types.ObjectId | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -57,10 +59,11 @@ const EarnSubmissionSchema = new Schema<IEarnSubmission>(
       required: true,
       trim: true,
     },
+    // Empty only for reels an admin added without a screenshot.
     proofScreenshotUrl: {
       type: String,
-      required: true,
       trim: true,
+      default: "",
     },
     status: {
       type: String,
@@ -153,6 +156,11 @@ const EarnSubmissionSchema = new Schema<IEarnSubmission>(
       type: Date,
       default: null,
     },
+    createdByAdmin: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
   },
   { timestamps: true }
 );
@@ -179,7 +187,8 @@ const existingModel = mongoose.models.EarnSubmission as
   | Model<IEarnSubmission>
   | undefined;
 if (existingModel && (!existingModel.schema.path("reviewDueAt") ||
-    !existingModel.schema.path("featuredAt"))) {
+    !existingModel.schema.path("featuredAt") ||
+    !existingModel.schema.path("createdByAdmin"))) {
   mongoose.deleteModel("EarnSubmission");
 }
 

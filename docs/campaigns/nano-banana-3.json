@@ -1,0 +1,64 @@
+{
+  "title": "لانچ نانو بنانا ۳: ریلز قبل و بعد",
+  "brief": "نانو بنانا ۳ روی BananaAI فعال شد و می‌خواهیم اولین موج ریلزهایش را شما بسازید.\n\nایده ساده است: یک عکس معمولی از خودت، دوستت یا یک محصول بردار، با یکی از پرامپت‌های آماده (یا ایده خودت) در نانو بنانا ۳ تبدیلش کن و لحظه قبل و بعد را در یک ریلز نشان بده.\n\nچیزی که بهتر جواب می‌دهد:\n• سه ثانیه اول نتیجه نهایی را نشان بده، بعد برگرد سراغ عکس اصلی.\n• نوشته فارسی روی تصویر (جلد مجله، پوستر، تابلو) را امتحان کن. مخاطب ایرانی این‌ها را زیاد ذخیره و ارسال می‌کند.\n• یک ایده در هر ریلز. شلوغش نکن.\n• در کپشن یا خود ویدیو بگو با نانو بنانا ۳ در BananaAI ساخته شده.\n\nپرداخت فقط بر اساس بازدید است: پول از ۱٬۰۰۰ بازدید شروع می‌شود و بالاترین پله‌ای که به آن برسی حساب می‌شود. آمار بازدید روز هفتم ملاک است.",
+  "requirementsChecklist": [
+    "ریلز عمودی ۹:۱۶ با حداقل ۱۰ ثانیه طول",
+    "عکس اصلی (قبل) و نتیجه نانو بنانا ۳ (بعد) هر دو در ویدیو دیده شوند",
+    "اسم «نانو بنانا ۳» و BananaAI در کپشن یا داخل ویدیو بیاید",
+    "هشتگ‌ها و منشن الزامی در کپشن باشند",
+    "پست حداقل ۳۰ روز روی پیج بماند و آرشیو یا حذف نشود",
+    "از عکس دیگران فقط با اجازه خودشان استفاده شود",
+    "محتوا باید جدید باشد؛ ری‌آپلود یا ریلز قدیمی قبول نیست"
+  ],
+  "requiredHashtags": ["nanobanana3", "bananaai", "نانو_بنانا"],
+  "requiredMentions": ["bananaai"],
+  "toolUrl": "",
+  "promptPack": [
+    {
+      "title": "پرتره سینمایی",
+      "prompt": "Turn this photo into a cinematic portrait: soft golden-hour rim light, shallow depth of field, 85mm lens look, subtle film grain, rich color grading. Keep the face and identity exactly the same."
+    },
+    {
+      "title": "جلد مجله با تیتر فارسی",
+      "prompt": "Place this person on the cover of a glossy fashion magazine. Bold Persian headline at the top that reads «ستاره بعدی», a few small Persian cover lines on the side, professional studio lighting, high-end print look. Keep the face identical to the photo."
+    },
+    {
+      "title": "فیگور کلکسیونی در جعبه",
+      "prompt": "Turn this person into a collectible action figure inside a clear plastic blister box, with small matching accessories beside the figure (phone, coffee cup, headphones). Product-shot lighting, clean background, Persian name label on the box. Keep the face recognizable."
+    },
+    {
+      "title": "سفر به دهه ۵۰",
+      "prompt": "Reimagine this person in a 1970s city street: period clothing and hairstyle, vintage cars in the background, faded warm film colors, light grain, natural candid pose. Keep the face identical."
+    },
+    {
+      "title": "کنار خودم در کودکی",
+      "prompt": "Using these two photos (me now and me as a child), create one realistic photo of both of us sitting together on a sofa, smiling and hugging, with the same warm indoor lighting on both. Keep both faces true to the originals."
+    },
+    {
+      "title": "عکس محصول حرفه‌ای",
+      "prompt": "Turn this phone photo of a product into a premium studio product shot: seamless gradient background, soft reflections on the surface, dramatic side lighting, commercial advertising quality. Keep the product, logo and colors exactly as they are."
+    },
+    {
+      "title": "شب برفی",
+      "prompt": "Keep the same scene, people and composition, but change it to a snowy winter night: heavy falling snow, snow on every surface, warm glowing street lights, cozy atmosphere."
+    },
+    {
+      "title": "کاراکتر انیمیشن سه‌بعدی",
+      "prompt": "Turn this photo into a still from a stylized 3D animated family film: big expressive eyes, soft subsurface skin, colorful playful lighting, detailed background. Keep the person clearly recognizable."
+    }
+  ],
+  "viewBonusTiers": [
+    { "minViews": 1000, "bonusToman": 150000 },
+    { "minViews": 5000, "bonusToman": 400000 },
+    { "minViews": 20000, "bonusToman": 800000 },
+    { "minViews": 50000, "bonusToman": 1200000 },
+    { "minViews": 100000, "bonusToman": 2000000 }
+  ],
+  "maxPayoutPerVideoToman": 2000000,
+  "maxSubmissionsPerUser": 3,
+  "totalBudgetToman": 50000000,
+  "deadline": "2027-01-08T20:29:00.000Z",
+  "earlyAccessUntil": "2026-12-14T20:30:00.000Z",
+  "status": "draft",
+  "trending": true
+}

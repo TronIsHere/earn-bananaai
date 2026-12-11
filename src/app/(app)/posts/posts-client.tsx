@@ -40,10 +40,17 @@ import {
   formInput,
   sectionTitle,
 } from "@/lib/brand";
-import { MAX_IMAGE_SIZE } from "@/lib/image-constants";
-import { validateImageFile } from "@/lib/image-validation";
+import {
+  prepareProofImage,
+  readJsonResponse,
+  uploadProofImage,
+} from "@/lib/proof-upload";
 import type { UserCampaignJson, UserSubmissionJson } from "@/lib/earn-submissions-types";
-import { normalizeInstagramPostUrl } from "@/lib/validations";
+import {
+  instagramShareUrl,
+  INSTAGRAM_POST_URL_ERROR,
+  normalizeInstagramPostUrl,
+} from "@/lib/validations";
 import {
   cn,
   digitsFromGrouped,
@@ -62,6 +69,11 @@ import {
   reviewDueAt,
   type CreatorLevelId,
 } from "@/lib/earn";
+
+/** Post URL to send; share links go raw and the server follows the redirect. */
+function postUrlForSubmit(raw: string): string | null {
+  return normalizeInstagramPostUrl(raw) ?? instagramShareUrl(raw);
+}
 
 export default function PostsPage() {
   const { status: authStatus } = useSession();
@@ -138,19 +150,19 @@ export default function PostsPage() {
     ? missingRequirements(selectedCampaign, confirmed)
     : [];
 
-  const pickFile = (file: File | null) => {
+  const pickFile = async (file: File | null) => {
     if (proofPreview) URL.revokeObjectURL(proofPreview);
     setProofFile(null);
     setProofPreview(null);
     if (!file) return;
-    const validation = validateImageFile(file);
-    if (!validation.isValid) {
-      setFormError(validation.error || "فایل نامعتبر است");
+    const prepared = await prepareProofImage(file);
+    if ("error" in prepared) {
+      setFormError(prepared.error);
       return;
     }
     setFormError(null);
-    setProofFile(file);
-    setProofPreview(URL.createObjectURL(file));
+    setProofFile(prepared.file);
+    setProofPreview(URL.createObjectURL(prepared.file));
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -176,11 +188,9 @@ export default function PostsPage() {
       setFormError("به سقف تعداد ارسال این کمپین رسیده‌اید.");
       return;
     }
-    const normalizedUrl = normalizeInstagramPostUrl(postUrl);
+    const normalizedUrl = postUrlForSubmit(postUrl);
     if (!normalizedUrl) {
-      setFormError(
-        "لینک پست اینستاگرام معتبر نیست. از لینک پست، ریلز یا IGTV استفاده کنید."
-      );
+      setFormError(INSTAGRAM_POST_URL_ERROR);
       return;
     }
     if (!proofFile) {
@@ -197,18 +207,9 @@ export default function PostsPage() {
 
     setSubmitting(true);
     try {
-      const uploadData = new FormData();
-      uploadData.append("image", proofFile);
-      const uploadRes = await fetch("/api/upload/image", {
-        method: "POST",
-        body: uploadData,
-      });
-      const uploadJson = (await uploadRes.json()) as {
-        url?: string;
-        error?: string;
-      };
-      if (!uploadRes.ok || !uploadJson.url) {
-        setFormError(uploadJson.error || "آپلود اسکرین‌شات ناموفق بود");
+      const uploadJson = await uploadProofImage(proofFile);
+      if ("error" in uploadJson) {
+        setFormError(uploadJson.error);
         return;
       }
 
@@ -221,10 +222,7 @@ export default function PostsPage() {
           proofScreenshotUrl: uploadJson.url,
         }),
       });
-      const data = (await res.json()) as {
-        submission?: UserSubmissionJson;
-        error?: string;
-      };
+      const data = await readJsonResponse<{ submission: UserSubmissionJson }>(res);
       if (!res.ok) {
         setFormError(data.error || "ثبت ارسال ناموفق بود");
         return;
@@ -438,15 +436,17 @@ export default function PostsPage() {
                   انتخاب عکس
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/*"
                     className="hidden"
-                    onChange={(event) =>
-                      pickFile(event.target.files?.[0] ?? null)
-                    }
+                    onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                event.target.value = "";
+                void pickFile(file);
+              }}
                   />
                 </label>
                 <span className="text-[11px] text-white/40">
-                  JPG، PNG یا WEBP تا {Math.round(MAX_IMAGE_SIZE / (1024 * 1024))} مگابایت
+                  JPG، PNG یا WEBP؛ عکس‌های حجیم خودکار کوچک می‌شوند
                 </span>
               </div>
               {proofPreview && (
@@ -670,19 +670,19 @@ function ResubmitForm({
     };
   }, [proofPreview]);
 
-  const pickFile = (file: File | null) => {
+  const pickFile = async (file: File | null) => {
     if (proofPreview) URL.revokeObjectURL(proofPreview);
     setProofFile(null);
     setProofPreview(null);
     if (!file) return;
-    const validation = validateImageFile(file);
-    if (!validation.isValid) {
-      setError(validation.error || "فایل نامعتبر است");
+    const prepared = await prepareProofImage(file);
+    if ("error" in prepared) {
+      setError(prepared.error);
       return;
     }
     setError(null);
-    setProofFile(file);
-    setProofPreview(URL.createObjectURL(file));
+    setProofFile(prepared.file);
+    setProofPreview(URL.createObjectURL(prepared.file));
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -700,11 +700,9 @@ function ResubmitForm({
       );
       return;
     }
-    const normalizedUrl = normalizeInstagramPostUrl(postUrl);
+    const normalizedUrl = postUrlForSubmit(postUrl);
     if (!normalizedUrl) {
-      setError(
-        "لینک پست اینستاگرام معتبر نیست. از لینک پست، ریلز یا IGTV استفاده کنید."
-      );
+      setError(INSTAGRAM_POST_URL_ERROR);
       return;
     }
 
@@ -712,18 +710,9 @@ function ResubmitForm({
     try {
       let proofScreenshotUrl = submission.proofScreenshotUrl;
       if (proofFile) {
-        const uploadData = new FormData();
-        uploadData.append("image", proofFile);
-        const uploadRes = await fetch("/api/upload/image", {
-          method: "POST",
-          body: uploadData,
-        });
-        const uploadJson = (await uploadRes.json()) as {
-          url?: string;
-          error?: string;
-        };
-        if (!uploadRes.ok || !uploadJson.url) {
-          setError(uploadJson.error || "آپلود اسکرین‌شات ناموفق بود");
+        const uploadJson = await uploadProofImage(proofFile);
+        if ("error" in uploadJson) {
+          setError(uploadJson.error);
           return;
         }
         proofScreenshotUrl = uploadJson.url;
@@ -737,10 +726,7 @@ function ResubmitForm({
           proofScreenshotUrl,
         }),
       });
-      const data = (await res.json()) as {
-        submission?: UserSubmissionJson;
-        error?: string;
-      };
+      const data = await readJsonResponse<{ submission: UserSubmissionJson }>(res);
       if (!res.ok || !data.submission) {
         setError(data.error || "ارسال مجدد ناموفق بود");
         return;
@@ -792,14 +778,17 @@ function ResubmitForm({
             انتخاب عکس
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="hidden"
-              onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                event.target.value = "";
+                void pickFile(file);
+              }}
             />
           </label>
           <span className="text-[11px] text-white/40">
-            JPG، PNG یا WEBP تا {Math.round(MAX_IMAGE_SIZE / (1024 * 1024))}{" "}
-            مگابایت
+            JPG، PNG یا WEBP؛ عکس‌های حجیم خودکار کوچک می‌شوند
           </span>
         </div>
         {(proofPreview || submission.proofScreenshotUrl) && (
@@ -854,19 +843,19 @@ function Day7InsightsCard({
     };
   }, [proofPreview]);
 
-  const pickFile = (file: File | null) => {
+  const pickFile = async (file: File | null) => {
     if (proofPreview) URL.revokeObjectURL(proofPreview);
     setProofFile(null);
     setProofPreview(null);
     if (!file) return;
-    const validation = validateImageFile(file);
-    if (!validation.isValid) {
-      setError(validation.error || "فایل نامعتبر است");
+    const prepared = await prepareProofImage(file);
+    if ("error" in prepared) {
+      setError(prepared.error);
       return;
     }
     setError(null);
-    setProofFile(file);
-    setProofPreview(URL.createObjectURL(file));
+    setProofFile(prepared.file);
+    setProofPreview(URL.createObjectURL(prepared.file));
   };
 
   const submit = async (event: React.FormEvent) => {
@@ -885,18 +874,9 @@ function Day7InsightsCard({
 
     setSubmitting(true);
     try {
-      const uploadData = new FormData();
-      uploadData.append("image", proofFile);
-      const uploadRes = await fetch("/api/upload/image", {
-        method: "POST",
-        body: uploadData,
-      });
-      const uploadJson = (await uploadRes.json()) as {
-        url?: string;
-        error?: string;
-      };
-      if (!uploadRes.ok || !uploadJson.url) {
-        setError(uploadJson.error || "آپلود اسکرین‌شات ناموفق بود");
+      const uploadJson = await uploadProofImage(proofFile);
+      if ("error" in uploadJson) {
+        setError(uploadJson.error);
         return;
       }
 
@@ -911,10 +891,7 @@ function Day7InsightsCard({
           }),
         }
       );
-      const data = (await res.json()) as {
-        submission?: UserSubmissionJson;
-        error?: string;
-      };
+      const data = await readJsonResponse<{ submission: UserSubmissionJson }>(res);
       if (!res.ok || !data.submission) {
         setError(data.error || "ثبت اینسایت ناموفق بود");
         return;
@@ -1010,14 +987,17 @@ function Day7InsightsCard({
             انتخاب عکس
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="hidden"
-              onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+              onChange={(event) => {
+                const file = event.target.files?.[0] ?? null;
+                event.target.value = "";
+                void pickFile(file);
+              }}
             />
           </label>
           <span className="text-[11px] text-white/40">
-            JPG، PNG یا WEBP تا {Math.round(MAX_IMAGE_SIZE / (1024 * 1024))}{" "}
-            مگابایت
+            JPG، PNG یا WEBP؛ عکس‌های حجیم خودکار کوچک می‌شوند
           </span>
         </div>
         {proofPreview && (
