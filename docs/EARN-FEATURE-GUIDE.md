@@ -216,6 +216,46 @@ All user-facing copy: Persian, RTL, **no em dashes** (`—`).
   replaced by the URL-encoded prompt) and up to 12 `promptPack` items shown to
   creators with copy and open-in-BananaAI buttons.
 
+## Creator codes and attribution
+
+Views say a reel was watched; creator codes say whether it brought users to
+BananaAI.
+
+- **Code**: every verified creator gets one 6-character code
+  (`earnCreatorCode`, unique, alphabet without `I O 0 1`). Issued on
+  verification approval; creators verified earlier get theirs on the next
+  profile load or when an admin opens the codes tab. Helpers:
+  `src/lib/creator-code.ts` (client-safe), `src/lib/earn-referrals.ts`.
+- **Tracking link**: `/r/CODE` on this app counts one click per visitor per
+  day (link-preview bots are skipped) and redirects to `BANANAAI_SIGNUP_URL`
+  with `?ref=CODE`. Unknown codes still redirect, without `ref`.
+- **Where creators see it**: dashboard card (code, link, clicks, and signups
+  once reporting is configured) and a copy row in the pre-submit checklist.
+  To make the code mandatory in a campaign, add it to the campaign checklist.
+- **Admin**: «کد سازنده‌ها» tab lists clicks, signups, first generations,
+  purchases, Toman paid and cost per signup for each creator.
+- **Reporting from BananaAI** (server to server). BananaAI must read `ref`
+  from the URL or a code field at signup, keep it on its user, and call:
+
+  ```
+  POST /api/attribution/events
+  Authorization: Bearer <EARN_ATTRIBUTION_SECRET>
+
+  { "type": "signup", "code": "K7M2QX", "externalUserId": "u_123" }
+  { "type": "first_generation", "externalUserId": "u_123" }
+  { "type": "purchase", "externalUserId": "u_123",
+    "externalOrderId": "o_9", "amountToman": 250000 }
+  ```
+
+  `externalUserId` is BananaAI's own user id, never a phone number. Responses:
+  `200 { ok, recorded }` (`recorded: false` for a repeat, so retries are safe),
+  `404` unknown code, `401` bad secret, `503` secret not set here. A new user
+  belongs to the creator of their first signup event; later events follow that
+  creator even if `code` is omitted.
+- **Not built yet**: paying creators per signup, per-campaign attribution
+  (codes are per creator), and blocking creators from using their own code
+  (BananaAI has to check that, it knows both phone numbers).
+
 ## Anti-fraud (v1)
 
 - One verified handle per user (unique index)

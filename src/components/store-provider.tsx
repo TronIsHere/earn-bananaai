@@ -40,6 +40,7 @@ function profileFromUser(user: {
   instagramStatus?: Profile["instagramStatus"];
   youtubeStatus?: Profile["youtubeStatus"];
   verificationCode?: string;
+  creatorCode?: string | null;
   verificationNote?: string | null;
   verificationRequestedAt?: string | null;
   bankSheba?: string | null;
@@ -57,6 +58,7 @@ function profileFromUser(user: {
     instagramStatus: user.instagramStatus ?? "none",
     youtubeStatus: user.youtubeStatus ?? "none",
     verificationCode: user.verificationCode ?? "",
+    creatorCode: user.creatorCode ?? null,
     verificationNote: user.verificationNote ?? null,
     verificationRequestedAt: user.verificationRequestedAt ?? null,
     bankSheba: user.bankSheba ?? null,

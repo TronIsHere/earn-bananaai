@@ -73,6 +73,7 @@ export function RequirementsConfirm({
   confirmed,
   onChange,
   showMissing = false,
+  creatorCode,
   className,
 }: {
   campaign: RequirementSource;
@@ -80,6 +81,8 @@ export function RequirementsConfirm({
   onChange: (next: string[]) => void;
   /** Outline the unticked rows (after a submit attempt). */
   showMissing?: boolean;
+  /** The creator's personal referral code, offered for the caption. */
+  creatorCode?: string | null;
   className?: string;
 }) {
   const items = requirementItems(campaign);
@@ -184,6 +187,16 @@ export function RequirementsConfirm({
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/40">
               هنوز کپشن را ننوشتی؟
               <CopyButton text={captionSnippet}>کپی هشتگ و منشن‌ها</CopyButton>
+            </div>
+          )}
+
+          {creatorCode && (
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/40">
+              کد اختصاصی‌ات را هم در کپشن بنویس:
+              <span dir="ltr" className="font-mono text-xs font-bold tracking-widest text-brand">
+                {creatorCode}
+              </span>
+              <CopyButton text={creatorCode}>کپی کد</CopyButton>
             </div>
           )}
         </>

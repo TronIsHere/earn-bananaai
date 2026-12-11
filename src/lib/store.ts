@@ -18,6 +18,7 @@ export const emptyProfile: Profile = {
   instagramStatus: "none",
   youtubeStatus: "none",
   verificationCode: "",
+  creatorCode: null,
   verificationNote: null,
   verificationRequestedAt: null,
   bankSheba: null,

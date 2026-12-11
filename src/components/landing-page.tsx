@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUpLeft,
   BadgeCheck,
+  Eye,
   Banknote,
   ChevronDown,
   Clock3,
@@ -10,6 +11,7 @@ import {
   Landmark,
   ShieldCheck,
   Sparkles,
+  Trophy,
   Wand2,
 } from "lucide-react";
 import { EarningsCalculator } from "@/components/earnings-calculator";
@@ -18,6 +20,7 @@ import { HowItWorks } from "@/components/how-it-works";
 import { LoginForm } from "@/components/login-form";
 import { PayoutLadder } from "@/components/payout-ladder";
 import { SectionBadge } from "@/components/section-badge";
+import { WinningReels } from "@/components/winning-reels";
 import {
   brandCta,
   brandCtaGhost,
@@ -36,13 +39,18 @@ import {
   MIN_PAYOUT_TOMAN,
   REVIEW_SLA_HOURS,
 } from "@/lib/earn";
-import { cn, formatToman, formatTomanCompact } from "@/lib/utils";
+import { showcaseTotals, type WinnerReel } from "@/lib/showcase-stats";
+import { cn, formatToman, formatTomanCompact, formatViewsCompact } from "@/lib/utils";
 
 export type LandingCampaignTeaser = {
   id: string;
   title: string;
   maxPayoutPerVideoToman: number;
   trending?: boolean;
+  /** Featured winning reels of this campaign (social proof). */
+  winnerCount?: number;
+  topEarnedToman?: number;
+  winnerViews?: number;
 };
 
 const trustPoints = [
@@ -93,10 +101,15 @@ const faqs = [
 
 export function LandingPage({
   campaigns,
+  winners = [],
 }: {
   campaigns: LandingCampaignTeaser[];
+  /** Featured paid reels across open campaigns, highest payout first. */
+  winners?: WinnerReel[];
 }) {
   const tiers = [...DEFAULT_VIEW_BONUS_TIERS];
+  const winnerTotals = showcaseTotals(winners);
+  const topWinner = winners[0];
 
   return (
     <div className="space-y-14 pb-10 sm:space-y-20">
@@ -163,6 +176,39 @@ export function LandingPage({
             ))}
           </ul>
 
+          {/* Social proof: a real reel that already got paid */}
+          {topWinner && (
+            <a
+              href="#winners"
+              className="earn-rise group flex items-center gap-3 rounded-2xl border border-brand/25 bg-brand/[0.06] p-3 pl-4 transition-colors hover:border-brand/50 hover:bg-brand/[0.1]"
+              style={{ ["--delay" as string]: "360ms" }}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand text-brand-ink">
+                <Trophy className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] text-white/50">
+                  ریل {topWinner.creatorName}
+                  {winnerTotals.count > 1 &&
+                    ` و ${formatToman(winnerTotals.count - 1)} برنده دیگر`}
+                </span>
+                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-sm text-white/70">
+                  <span className="earn-money text-xl text-brand">
+                    {formatTomanCompact(topWinner.earnedToman)}
+                  </span>
+                  تومان گرفت با
+                  <strong className="text-white">
+                    {formatViewsCompact(topWinner.views)} بازدید
+                  </strong>
+                </span>
+              </span>
+              <span className="hidden shrink-0 items-center gap-1 text-xs font-semibold text-brand sm:inline-flex">
+                ریل‌های برنده
+                <ArrowDown className="size-3.5 transition-transform group-hover:translate-y-0.5" />
+              </span>
+            </a>
+          )}
+
           {/* Hero calculator: the "money" moment */}
           <div
             className={cn(brandMeshPanel, "earn-rise p-5 sm:p-7")}
@@ -215,6 +261,74 @@ export function LandingPage({
       </section>
 
       <FactTicker />
+
+      {/* ------------------------------------------------------------------ */}
+      {/* Winners wall: real reels that got paid                              */}
+      {/* ------------------------------------------------------------------ */}
+      {winners.length > 0 && (
+        <section
+          id="winners"
+          className={cn(brandMeshPanel, "scroll-mt-24 space-y-6 p-5 sm:p-8")}
+        >
+          <div className="earn-grid pointer-events-none absolute inset-0" aria-hidden />
+          <div className="relative flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <SectionBadge icon={Trophy}>برنده‌های واقعی</SectionBadge>
+              <h2 className={cn("mt-3", sectionTitle)}>
+                این ریل‌ها همین حالا پول گرفتند
+              </h2>
+              <p className={cn("mt-2", sectionLead)}>
+                سازنده‌های بنانا با همین ابزارها ریل ساختند و بابت بازدیدشان پول
+                گرفتند. روی هر ریل بزن و خودت ببین.
+              </p>
+            </div>
+            <a href="#login" className={cn(brandCta, "px-5 py-2.5 text-sm")}>
+              تو نفر بعدی باش
+              <ArrowUpLeft className="size-4" />
+            </a>
+          </div>
+
+          <dl className="relative grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              {
+                label: "پرداختی به همین ریل‌ها",
+                value: formatTomanCompact(winnerTotals.totalEarnedToman),
+                unit: "تومان",
+              },
+              {
+                label: "مجموع بازدید",
+                value: formatViewsCompact(winnerTotals.totalViews),
+                unit: "بازدید",
+              },
+              {
+                label: "بیشترین پرداخت یک ریل",
+                value: formatTomanCompact(winnerTotals.topEarnedToman),
+                unit: "تومان",
+              },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-2xl border border-white/8 bg-black/35 p-3 sm:p-4"
+              >
+                <dt className="text-[10px] text-white/45 sm:text-xs">{stat.label}</dt>
+                <dd className="mt-1 flex flex-wrap items-baseline gap-x-1">
+                  <span className="earn-money text-lg text-brand sm:text-3xl">
+                    {stat.value}
+                  </span>
+                  <span className="text-[10px] text-white/40 sm:text-xs">{stat.unit}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <WinningReels
+            reels={winners}
+            size="large"
+            ranked
+            className="relative [scrollbar-color:rgba(209,254,23,0.35)_transparent]"
+          />
+        </section>
+      )}
 
       {/* ------------------------------------------------------------------ */}
       {/* How it works                                                        */}
@@ -312,6 +426,27 @@ export function LandingPage({
                   </span>
                 )}
                 <h3 className="pl-16 text-base font-bold text-white">{campaign.title}</h3>
+                {(campaign.winnerCount ?? 0) > 0 && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-brand/20 bg-brand/[0.05] px-3 py-2 text-[11px] text-white/60">
+                    <Trophy className="size-3.5 text-brand" />
+                    <span>
+                      <strong className="text-white">
+                        {formatToman(campaign.winnerCount ?? 0)} ریل برنده
+                      </strong>{" "}
+                      تا{" "}
+                      <span className="earn-money text-brand">
+                        {formatTomanCompact(campaign.topEarnedToman ?? 0)}
+                      </span>{" "}
+                      تومان گرفتند
+                    </span>
+                    {(campaign.winnerViews ?? 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 text-white/45">
+                        <Eye className="size-3" />
+                        {formatViewsCompact(campaign.winnerViews ?? 0)} بازدید
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="mt-4 flex items-end justify-between gap-3">
                   <div>
                     <div className="text-[11px] text-white/45">درآمد هر ریل</div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { ensureCreatorCode } from "@/lib/earn-referrals";
 import { toVerificationDto } from "@/lib/earn-verification";
 import connectDB from "@/lib/mongodb";
 import { requireAdmin } from "@/lib/session";
@@ -85,6 +86,15 @@ export async function PATCH(
   }
 
   await user.save();
+
+  if (user.earnVerificationStatus === "verified") {
+    try {
+      await ensureCreatorCode(user._id);
+    } catch (error) {
+      // The profile load issues it later if this fails; approval stands.
+      console.error("Error issuing creator code:", error);
+    }
+  }
 
   return NextResponse.json({
     userId: user._id.toString(),

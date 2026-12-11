@@ -27,6 +27,6 @@ export default withAuth(
 
 export const config = {
   matcher: [
-    "/((?!ui-preview|login|rules|help|api|_next/static|_next/image|favicon.ico|icon|img|fonts).*)",
+    "/((?!ui-preview|login|rules|help|api|r/|_next/static|_next/image|favicon.ico|icon|img|fonts).*)",
   ],
 };

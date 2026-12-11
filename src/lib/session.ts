@@ -40,6 +40,7 @@ export function publicUser(user: {
   earnVerificationStatus?: string;
   youtubeStatus?: string;
   earnVerificationCode?: string | null;
+  earnCreatorCode?: string | null;
   earnVerificationNote?: string | null;
   earnVerificationRequestedAt?: Date | null;
   updatedAt?: Date | null;
@@ -61,6 +62,7 @@ export function publicUser(user: {
     instagramStatus: user.earnVerificationStatus ?? "none",
     youtubeStatus: user.youtubeStatus ?? "none",
     verificationCode: user.earnVerificationCode ?? "",
+    creatorCode: user.earnCreatorCode || null,
     verificationNote: user.earnVerificationNote ?? null,
     verificationRequestedAt: user.earnVerificationRequestedAt
       ? user.earnVerificationRequestedAt.toISOString()

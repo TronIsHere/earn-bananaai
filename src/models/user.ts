@@ -21,6 +21,8 @@ export interface IUser {
   earnVerifiedAt: Date | null;
   earnVerificationRequestedAt: Date | null;
   earnVerificationNote: string | null;
+  /** Personal referral code, issued once the Instagram page is verified. */
+  earnCreatorCode: string | null;
   earnWalletBalance: number;
   earnWalletLifetimeEarned: number;
   earnWalletLifetimePaidOut: number;
@@ -107,6 +109,12 @@ const UserSchema = new Schema<IUser>(
       maxlength: 500,
       default: null,
     },
+    earnCreatorCode: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: null,
+    },
     earnWalletBalance: {
       type: Number,
       required: true,
@@ -171,10 +179,23 @@ UserSchema.index(
     },
   }
 );
+UserSchema.index(
+  { earnCreatorCode: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      earnCreatorCode: { $type: "string", $gt: "" },
+    },
+  }
+);
 
 // Dev HMR keeps the first compiled schema; drop it when fields were added.
 const existingModel = mongoose.models.User as Model<IUser> | undefined;
-if (existingModel && !existingModel.schema.path("earnCampaignSmsOptIn")) {
+if (
+  existingModel &&
+  (!existingModel.schema.path("earnCampaignSmsOptIn") ||
+    !existingModel.schema.path("earnCreatorCode"))
+) {
   mongoose.deleteModel("User");
 }
 

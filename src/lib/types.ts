@@ -88,6 +88,8 @@ export interface Profile {
   instagramStatus: "none" | "pending" | "verified" | "rejected";
   youtubeStatus: "none" | "pending" | "verified" | "rejected";
   verificationCode: string;
+  /** Personal referral code; null until the Instagram page is verified. */
+  creatorCode: string | null;
   verificationNote: string | null;
   verificationRequestedAt: string | null;
   bankSheba: string | null;

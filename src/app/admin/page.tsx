@@ -10,6 +10,7 @@ import { AdminDay7Panel } from "@/components/admin-day7-panel";
 import { AdminLedgerAuditCard } from "@/components/admin-ledger-audit-card";
 import { AdminOverviewPanel } from "@/components/admin-overview-panel";
 import { AdminPayoutsPanel } from "@/components/admin-payouts-panel";
+import { AdminReferralsPanel } from "@/components/admin-referrals-panel";
 import {
   AdminShell,
   isAdminTab,
@@ -79,6 +80,7 @@ function AdminPageInner() {
         {tab === "payouts" && <AdminPayoutsPanel />}
         {tab === "campaigns" && <AdminCampaignsPanel />}
         {tab === "winners" && <AdminWinningReelsPanel />}
+        {tab === "referrals" && <AdminReferralsPanel />}
         {tab === "analytics" && <AdminAnalyticsPanel />}
         {tab === "ledger" && <AdminLedgerAuditCard />}
       </div>

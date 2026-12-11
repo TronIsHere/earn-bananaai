@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Clock,
   Crown,
+  Eye,
   Flame,
   Hourglass,
   ListChecks,
@@ -27,7 +28,14 @@ import {
 } from "@/lib/earn";
 import type { Campaign, Platform } from "@/lib/types";
 import { brandCta, brandGlassCard, brandGlassCardHover } from "@/lib/brand";
-import { cn, formatDate, formatToman, formatTomanCompact } from "@/lib/utils";
+import { showcaseTotals, topShowcaseReel } from "@/lib/showcase-stats";
+import {
+  cn,
+  formatDate,
+  formatToman,
+  formatTomanCompact,
+  formatViewsCompact,
+} from "@/lib/utils";
 import { InstagramIcon } from "@/components/platform-icons";
 import { CampaignBudgetMeter } from "@/components/campaign-budget";
 import {
@@ -39,7 +47,7 @@ import {
   campaignHasPromptPack,
 } from "@/components/campaign-prompt-pack";
 import { EarningsCalculator } from "@/components/earnings-calculator";
-import { WinningReels, topShowcaseEarning } from "@/components/winning-reels";
+import { WinningReels } from "@/components/winning-reels";
 
 export function PlatformBadge({ platform = "instagram" }: { platform?: Platform } = {}) {
   return (
@@ -106,6 +114,8 @@ export function CampaignCard({
     (campaign.requiredHashtags?.length ?? 0) +
     (campaign.requiredMentions?.length ?? 0) +
     (campaign.requirementsChecklist?.length ?? 0);
+  const topWinner = topShowcaseReel(campaign.showcase);
+  const winnerTotals = showcaseTotals(campaign.showcase);
 
   return (
     <article
@@ -174,6 +184,36 @@ export function CampaignCard({
             </span>
           )}
         </div>
+
+        {/* Social proof: the best real payout from this campaign */}
+        {topWinner && (
+          <div className="mt-3 flex items-center gap-3 rounded-xl border border-brand/25 bg-brand/[0.06] px-3 py-2.5">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-ink">
+              <Trophy className="size-4" />
+            </span>
+            <div className="min-w-0 flex-1 text-xs text-white/60">
+              <div className="flex flex-wrap items-baseline gap-x-1.5">
+                <span>ریل {topWinner.creatorName}</span>
+                <span className="earn-money text-base text-brand">
+                  {formatTomanCompact(topWinner.earnedToman)}
+                </span>
+                <span>تومان گرفت</span>
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-white/45">
+                <span className="inline-flex items-center gap-1">
+                  <Eye className="size-3" />
+                  {formatViewsCompact(topWinner.views)} بازدید
+                </span>
+                {winnerTotals.count > 1 && (
+                  <span>
+                    · {formatToman(winnerTotals.count)} ریل برنده،{" "}
+                    {formatTomanCompact(winnerTotals.totalEarnedToman)} تومان پرداختی
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Calculator */}
@@ -190,13 +230,9 @@ export function CampaignCard({
           <summary className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs font-semibold text-white/80">
             <span className="inline-flex flex-wrap items-center gap-1.5">
               <Trophy className="size-3.5 text-brand" />
-              ریل‌های برنده
-              <span className="font-medium text-white/45">
-                · تا{" "}
-                <span className="earn-money text-brand">
-                  {formatTomanCompact(topShowcaseEarning(campaign.showcase))}
-                </span>{" "}
-                تومان گرفتند
+              دیدن ریل‌های برنده
+              <span className="rounded-full bg-brand/15 px-1.5 py-0.5 text-[10px] text-brand">
+                {formatToman(winnerTotals.count)} ریل
               </span>
             </span>
             <ChevronDown className="earn-details-chevron size-4 text-white/40 transition-transform" />

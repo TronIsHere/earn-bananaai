@@ -5,6 +5,7 @@ import { ArrowUpLeft, Flame, Loader2, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { CampaignAlertOptIn } from "@/components/campaign-alert-optin";
 import { CampaignCard } from "@/components/campaign-card";
+import { CreatorCodeCard } from "@/components/creator-code-card";
 import { CreatorLevelCard } from "@/components/creator-level";
 import { HowItWorks } from "@/components/how-it-works";
 import {
@@ -126,6 +127,8 @@ export function DashboardHome() {
           paidReels={creatorLevel.paidReels}
         />
       )}
+
+      {state.profile.instagramStatus === "verified" && <CreatorCodeCard />}
 
       {/* Campaigns */}
       <section id="campaigns" className="scroll-mt-24 space-y-5">

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ensureCreatorCode } from "@/lib/earn-referrals";
 import connectDB, { isMongoDuplicateKey } from "@/lib/mongodb";
 import User from "@/models/user";
 import { requireSession, publicUser } from "@/lib/session";
@@ -14,6 +15,15 @@ export async function GET() {
   const user = await User.findById(session.user.id);
   if (!user) {
     return NextResponse.json({ error: "کاربر پیدا نشد" }, { status: 404 });
+  }
+
+  // Creators verified before codes existed get theirs on the next visit.
+  if (user.earnVerificationStatus === "verified" && !user.earnCreatorCode) {
+    try {
+      user.earnCreatorCode = await ensureCreatorCode(user._id);
+    } catch (error) {
+      console.error("Error issuing creator code:", error);
+    }
   }
 
   return NextResponse.json({

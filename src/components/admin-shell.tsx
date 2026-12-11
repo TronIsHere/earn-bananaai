@@ -14,6 +14,7 @@ import {
   Menu,
   ScanSearch,
   Shield,
+  Ticket,
   Trophy,
   X,
 } from "lucide-react";
@@ -38,6 +39,7 @@ export const ADMIN_TABS = [
   "payouts",
   "campaigns",
   "winners",
+  "referrals",
   "analytics",
   "ledger",
 ] as const;
@@ -102,6 +104,7 @@ const navGroups: { title?: string; items: NavItem[] }[] = [
   {
     title: "گزارش و حساب",
     items: [
+      { tab: "referrals", label: "کد سازنده‌ها", icon: Ticket },
       { tab: "analytics", label: "آمار بازدید", icon: BarChart3 },
       { tab: "ledger", label: "تطبیق دفتر حساب", icon: ScanSearch },
     ],

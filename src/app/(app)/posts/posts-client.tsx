@@ -25,6 +25,7 @@ import {
 } from "@/components/requirements-confirm";
 import { ReviewSlaPromise } from "@/components/review-sla";
 import { SectionBadge } from "@/components/section-badge";
+import { useStore } from "@/components/store-provider";
 import { SubmissionNextSteps } from "@/components/submission-next-steps";
 import { WinningReels } from "@/components/winning-reels";
 import {
@@ -90,6 +91,8 @@ export default function PostsPage() {
   }>({ status: "none", handle: null });
   const [creatorLevelId, setCreatorLevelId] = useState<CreatorLevelId>("starter");
   const creatorLevel = creatorLevelById(creatorLevelId);
+  const { state: storeState } = useStore();
+  const creatorCode = storeState.profile.creatorCode;
 
   const [campaignId, setCampaignId] = useState(highlight);
   const [postUrl, setPostUrl] = useState("");
@@ -474,6 +477,7 @@ export default function PostsPage() {
                     }
                   }}
                   showMissing={showMissing}
+                  creatorCode={creatorCode}
                 />
               </div>
             )}
